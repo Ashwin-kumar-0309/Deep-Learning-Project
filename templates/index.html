@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CIFAR-10 Image Classifier</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <main class="container">
+        <section class="hero">
+            <h1>CIFAR-10 Image Classifier</h1>
+            <p>Upload an image (PNG, JPG, JPEG, BMP, GIF, WEBP) and let the trained CNN predict which CIFAR-10 class it belongs to.</p>
+        </section>
+
+        <section class="upload-panel">
+            <form id="upload-form" class="upload-form">
+                <label for="image-input" class="dropzone" id="dropzone">
+                    <input type="file" id="image-input" name="image" accept="image/*" required>
+                    <span id="dropzone-text">Drop image here or click to browse</span>
+                </label>
+                <button type="submit">Run Prediction</button>
+            </form>
+            <div class="status" id="status"></div>
+        </section>
+
+        <section class="preview-results">
+            <div class="preview" id="preview-wrapper">
+                <h2>Preview</h2>
+                <img id="preview" alt="Selected preview" hidden>
+            </div>
+            <div class="results" id="results" hidden>
+                <h2>Prediction</h2>
+                <p class="predicted-class">Class: <strong id="predicted-class"></strong></p>
+                <p class="confidence">Confidence: <strong id="confidence"></strong></p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Class</th>
+                            <th>Confidence</th>
+                        </tr>
+                    </thead>
+                    <tbody id="probabilities"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="legend">
+            <h2>Class Labels</h2>
+            <ul>
+                {% for class_name in class_names %}
+                <li>{{ class_name }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </main>
+
+    <script>
+        const form = document.getElementById('upload-form');
+        const input = document.getElementById('image-input');
+        const preview = document.getElementById('preview');
+        const status = document.getElementById('status');
+        const resultsCard = document.getElementById('results');
+        const predictedClass = document.getElementById('predicted-class');
+        const confidence = document.getElementById('confidence');
+        const probabilitiesBody = document.getElementById('probabilities');
+        const dropzone = document.getElementById('dropzone');
+        const dropzoneText = document.getElementById('dropzone-text');
+
+        const resetUI = () => {
+            status.textContent = '';
+            resultsCard.hidden = true;
+            probabilitiesBody.innerHTML = '';
+        };
+
+        input.addEventListener('change', () => {
+            resetUI();
+            const file = input.files[0];
+            if (!file) {
+                preview.hidden = true;
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = event => {
+                preview.src = event.target.result;
+                preview.hidden = false;
+            };
+            reader.readAsDataURL(file);
+            dropzoneText.textContent = file.name;
+        });
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropzone.addEventListener(eventName, event => {
+                event.preventDefault();
+                event.stopPropagation();
+                dropzone.classList.add('active');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropzone.addEventListener(eventName, event => {
+                event.preventDefault();
+                event.stopPropagation();
+                dropzone.classList.remove('active');
+            });
+        });
+
+        dropzone.addEventListener('drop', event => {
+            const files = event.dataTransfer.files;
+            if (files.length) {
+                input.files = files;
+                input.dispatchEvent(new Event('change'));
+            }
+        });
+
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            resetUI();
+            const file = input.files[0];
+            if (!file) {
+                status.textContent = 'Please select an image first.';
+                return;
+            }
+            status.textContent = 'Running inference...';
+            const formData = new FormData();
+            formData.append('image', file);
+            try {
+                const response = await fetch('/predict', { method: 'POST', body: formData });
+                const payload = await response.json();
+                if (!response.ok) {
+                    throw new Error(payload.error || 'Prediction failed.');
+                }
+                predictedClass.textContent = payload.predicted_class;
+                confidence.textContent = `${(payload.confidence * 100).toFixed(2)}%`;
+                probabilitiesBody.innerHTML = payload.all_predictions
+                    .map(item => `<tr><td>${item.class}</td><td>${(item.confidence * 100).toFixed(2)}%</td></tr>`)
+                    .join('');
+                resultsCard.hidden = false;
+                status.textContent = 'Prediction complete.';
+            } catch (error) {
+                status.textContent = error.message;
+            }
+        });
+    </script>
+</body>
+</html>

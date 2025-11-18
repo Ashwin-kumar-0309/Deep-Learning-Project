@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pth
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment / local configs
+*.env
+.env*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Model artifacts
+*.ckpt
+*.tflite
+cifar10_model_savedmodel/
